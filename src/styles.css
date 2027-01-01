@@ -13,3 +13,25 @@
 
 /* Account and cloud sync */
 .auth-form{display:grid;gap:12px;margin-top:18px}.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:4px;border-radius:11px;background:#081b32}.auth-tabs button{border:0;border-radius:8px;padding:10px;background:transparent;color:#8caac6;font-size:10px}.auth-tabs button.active{background:#174775;color:#9be6ff}.auth-form label{display:grid;gap:6px;color:#a9c5de;font-size:10px}.auth-form input{width:100%;padding:12px;border:1px solid #31577b;border-radius:10px;background:#0d2543;color:#fff;outline:none;direction:ltr;text-align:left}.auth-form input:focus{border-color:#69d8ff}.auth-submit{width:100%;justify-content:center;margin-top:3px}.auth-message{font-size:10px!important;line-height:1.8!important;color:#9ce5ff!important;margin:0!important;overflow-wrap:anywhere}
+
+
+/* CEFR curriculum roadmap */
+.level-selector{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:20px 0 15px}
+.level-choice{display:grid;justify-items:center;gap:4px;padding:10px 4px;border:1px solid #294d70;border-radius:11px;background:#0b2340;color:#dceeff;transition:.2s}
+.level-choice b{font-size:15px;color:#86dfff}.level-choice span{font-size:9px}.level-choice small{font-size:7px;color:#7898b8}
+.level-choice.active{border-color:#65d8ff;background:linear-gradient(145deg,#174a70,#123252);box-shadow:inset 0 0 18px #4fcfff18,0 5px 16px #020d1c55}
+.level-overview{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #2d587d;border-radius:13px;background:#0c2542}
+.level-overview>div:nth-child(2){display:grid;gap:5px;flex:1}.level-overview b{font-size:11px}.level-overview span{font-size:9px;color:#8eabc8;line-height:1.7}
+.planned-status{font-size:9px;color:#c9b88c;white-space:nowrap}
+.skill-track-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:15px 0 23px}
+.skill-track{display:flex;align-items:center;gap:9px;padding:11px;border:1px solid #274968;border-radius:11px;background:#0c2340;min-width:0}
+.skill-track>span{font-size:19px}.skill-track>div{display:grid;gap:4px;min-width:0}.skill-track b{font-size:10px;color:#dceeff}.skill-track small{font-size:8px;color:#829fbd;line-height:1.6}
+.curriculum-heading{font-size:13px;margin:0 0 10px;color:#e8f6ff}
+.curriculum-list{display:grid;gap:8px}
+.curriculum-unit{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #294c6d;border-radius:12px;background:#0d2542;min-width:0}
+.curriculum-unit .module-number{flex-shrink:0}.curriculum-unit .module-copy{min-width:0}.curriculum-unit .module-copy>span{font-size:8px;color:#70cfff}.curriculum-unit .module-copy h3{font-size:11px}.curriculum-unit .module-copy p{font-size:8px;line-height:1.7}
+.unit-play{width:34px;height:34px;flex-shrink:0;border:1px solid #4bb7e6;border-radius:10px;background:#16466b;color:#9beaff;display:grid;place-items:center}
+.planned-label{font-size:8px;color:#8299b2;white-space:nowrap}
+.level-coming{display:flex;gap:12px;align-items:flex-start;padding:18px;border:1px dashed #41617d;border-radius:13px;background:#0b213b;color:#9bcce5}
+.level-coming>svg{flex-shrink:0}.level-coming b{font-size:11px;color:#e2f4ff}.level-coming p{font-size:9px;line-height:1.9;color:#8ca8c4;margin:7px 0 0}
+@media(max-width:600px){.level-selector{grid-template-columns:repeat(3,minmax(0,1fr))}.skill-track-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.curriculum-unit{gap:8px;padding:10px}.curriculum-unit .module-copy p{display:none}.planned-label{font-size:7px}}
