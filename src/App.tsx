@@ -1,98 +1,83 @@
-import { useState } from 'react'
-import { BookOpen, GraduationCap, House, ClipboardCheck, Trophy, UserRound, Languages, Search, Bell, ChevronLeft, ChevronDown, Play, Sparkles, Flame, Clock3, Target, Headphones, MessageCircle, X, ArrowUpLeft, Globe2, Star, Menu } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { BookOpen, GraduationCap, House, ClipboardCheck, Trophy, Search, ChevronLeft, ChevronDown, Play, Sparkles, Flame, Clock3, Target, MessageCircle, X, ArrowUpLeft, Globe2, Star, Menu, CheckCircle2, RotateCcw, Volume2, Languages, BookMarked, BarChart3, LockKeyhole, ArrowRight, Check, CircleHelp } from 'lucide-react'
 
-const languages = [
-  { name:'اليابانية', native:'日本語', flag:'🇯🇵', code:'JP', level:'مبتدئ', tone:'pink', desc:'ابدأ من الهيراغانا والكاتاكانا' },
-  { name:'الكورية', native:'한국어', flag:'🇰🇷', code:'KR', level:'مبتدئ', tone:'blue', desc:'تعلّم الهانغل وتحدث بثقة' },
-  { name:'الصينية', native:'中文', flag:'🇨🇳', code:'CN', level:'مبتدئ', tone:'gold', desc:'اكتشف النغمات والرموز الصينية' },
-  { name:'الفرنسية', native:'Français', flag:'🇫🇷', code:'FR', level:'A1 – C2', tone:'violet', desc:'لغة الثقافة والحياة اليومية' },
-  { name:'الإسبانية', native:'Español', flag:'🇪🇸', code:'ES', level:'A1 – C2', tone:'orange', desc:'تواصل مع العالم بالإسبانية' },
-  { name:'الإنجليزية', native:'English', flag:'🇬🇧', code:'EN', level:'A1 – C2', tone:'cyan', desc:'لغة تفتح لك أبواباً كثيرة' },
-  { name:'الإيطالية', native:'Italiano', flag:'🇮🇹', code:'IT', level:'A1 – C2', tone:'green', desc:'تعلّم لغة الفن والجمال' },
-  { name:'الروسية', native:'Русский', flag:'🇷🇺', code:'RU', level:'A1 – C2', tone:'blue', desc:'خطواتك الأولى نحو الروسية' },
+type Language = { name:string; native:string; flag:string; code:string; tone:string; greeting:string; hello:string; thanks:string; goodbye:string; welcome:string; alphabet:string; note:string }
+const languages:Language[] = [
+ {name:'اليابانية',native:'日本語',flag:'🇯🇵',code:'JP',tone:'pink',greeting:'こんにちは',hello:'مرحباً',thanks:'ありがとう',goodbye:'さようなら',welcome:'はじめまして',alphabet:'あ い う え お',note:'ابدأ بالهيراغانا والعبارات اليومية.'},
+ {name:'الكورية',native:'한국어',flag:'🇰🇷',code:'KR',tone:'blue',greeting:'안녕하세요',hello:'مرحباً',thanks:'감사합니다',goodbye:'안녕히 가세요',welcome:'만나서 반가워요',alphabet:'가 나 다 라 마',note:'تعلّم الهانغل ثم ابنِ مفرداتك.'},
+ {name:'الصينية',native:'中文',flag:'🇨🇳',code:'CN',tone:'gold',greeting:'你好',hello:'مرحباً',thanks:'谢谢',goodbye:'再见',welcome:'很高兴认识你',alphabet:'ā á ǎ à',note:'تدرّب على النغمات والرموز تدريجياً.'},
+ {name:'الفرنسية',native:'Français',flag:'🇫🇷',code:'FR',tone:'violet',greeting:'Bonjour',hello:'مرحباً',thanks:'Merci',goodbye:'Au revoir',welcome:'Enchanté(e)',alphabet:'A B C D E',note:'ابدأ بمواقف الحياة اليومية.'},
+ {name:'الإسبانية',native:'Español',flag:'🇪🇸',code:'ES',tone:'orange',greeting:'Hola',hello:'مرحباً',thanks:'Gracias',goodbye:'Adiós',welcome:'Mucho gusto',alphabet:'A B C D E',note:'تعلّم النطق والعبارات الأكثر استخداماً.'},
+ {name:'الإنجليزية',native:'English',flag:'🇬🇧',code:'EN',tone:'cyan',greeting:'Hello',hello:'مرحباً',thanks:'Thank you',goodbye:'Goodbye',welcome:'Nice to meet you',alphabet:'A B C D E',note:'ابنِ أساساً متيناً في الاستماع والمحادثة.'},
+ {name:'الإيطالية',native:'Italiano',flag:'🇮🇹',code:'IT',tone:'green',greeting:'Ciao',hello:'مرحباً',thanks:'Grazie',goodbye:'Arrivederci',welcome:'Piacere',alphabet:'A B C D E',note:'اكتشف الإيقاع الجميل للغة الإيطالية.'},
+ {name:'الروسية',native:'Русский',flag:'🇷🇺',code:'RU',tone:'blue',greeting:'Здравствуйте',hello:'مرحباً',thanks:'Спасибо',goodbye:'До свидания',welcome:'Очень приятно',alphabet:'А Б В Г Д',note:'ابدأ بالأبجدية السيريلية والعبارات الأساسية.'},
 ]
-const nav = [
-  { label:'الرئيسية', icon:House }, { label:'مسارات التعلم', icon:GraduationCap },
-  { label:'الاختبارات', icon:ClipboardCheck }, { label:'المفردات', icon:BookOpen },
-  { label:'المحادثة الذكية', icon:MessageCircle }, { label:'إنجازاتي', icon:Trophy },
-]
-function App() {
-  const [active, setActive] = useState('الرئيسية')
-  const [selected, setSelected] = useState('اليابانية')
-  const [modal, setModal] = useState<'start'|'lesson'|null>(null)
-  const [query, setQuery] = useState('')
-  const [menuOpen, setMenuOpen] = useState(false)
-  const shown = languages.filter(l => l.name.includes(query) || l.native.toLowerCase().includes(query.toLowerCase()))
-  const current = languages.find(l => l.name === selected)!
-  return <div className="app-shell">
-    <aside className={`sidebar ${menuOpen?'open':''}`}>
-      <div className="brand"><div className="brand-mark"><BookOpen size={23}/><Sparkles size={12}/></div><div><b>For My Wife</b><small>LEARN • GROW • EXPLORE</small></div></div>
-      <div className="side-label">القائمة الرئيسية</div>
-      <nav>{nav.map(item => <button key={item.label} onClick={()=>{setActive(item.label);setMenuOpen(false)}} className={active===item.label?'nav-item active':'nav-item'}><item.icon size={19}/><span>{item.label}</span>{active===item.label&&<i/>}</button>)}</nav>
-      <div className="side-quote"><div className="quote-spark">✦</div><p>كل لغة جديدة،<br/>نافذة جديدة على العالم.</p><span>ابدأ بخطوة صغيرة اليوم</span><div className="quote-heart">♡</div></div>
-      <div className="side-footer"><span className="online-dot"/> رحلتك تبدأ من هنا</div>
-    </aside>
-    <main className="main-area">
-      <header className="topbar">
-        <button className="mobile-menu icon-button" onClick={()=>setMenuOpen(!menuOpen)}><Menu/></button>
-        <div className="crumb"><span>مساحة التعلّم</span><ChevronLeft size={14}/><b>{active}</b></div>
-        <div className="top-actions">
-          <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث عن لغة أو درس..." /></label>
-          <button className="icon-button notification" aria-label="الإشعارات"><Bell size={19}/><i/></button>
-          <button className="profile-chip"><div className="avatar">م</div><span>ملفي الشخصي</span><ChevronDown size={15}/></button>
-        </div>
-      </header>
-      <div className="content">
-        <section className="hero">
-          <div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/>
-          <div className="hero-copy">
-            <div className="eyebrow"><Sparkles size={14}/> مساحتك الخاصة للتعلّم والنمو</div>
-            <h1>لغة جديدة،<br/><em>عالم جديد.</em></h1>
-            <p>رحلة تعلّم ممتعة صُمّمت لتكون كل خطوة فيها<br className="desktop"/> أقرب إلى حلمك.</p>
-            <button className="primary-btn" onClick={()=>setModal('start')}>ابدأ رحلتك الآن <ArrowUpLeft size={18}/></button>
-            <div className="hero-note"><span className="note-line"/> ثمانية عوالم بانتظارك</div>
-          </div>
-          <div className="hero-art" aria-hidden="true">
-            <div className="moon"/><div className="arch arch-back"/><div className="arch arch-front"/>
-            <div className="book-glow"><BookOpen size={94} strokeWidth={1}/></div>
-            <div className="floating-word word-one">こんにちは</div><div className="floating-word word-two">Bonjour</div><div className="floating-star">✧</div>
-            <div className="hero-plant">✿</div>
-          </div>
-          <div className="hero-bottom"><span>01 / 08</span><div><i/><i/><i/><i/></div><span>اكتشف لغة تحبها</span></div>
-        </section>
-
-        <section className="section language-section">
-          <div className="section-heading"><div><span className="section-kicker">اختر وجهتك</span><h2>أي لغة نكتشف اليوم؟</h2></div><button className="text-link" onClick={()=>setActive('مسارات التعلم')}>عرض كل المسارات <ChevronLeft size={16}/></button></div>
-          <div className="language-grid">{shown.map((l,i)=><button key={l.code} className={`language-card ${l.tone} ${selected===l.name?'chosen':''}`} onClick={()=>{setSelected(l.name);setModal('start')}}>
-            <div className="lang-card-top"><span className="flag">{l.flag}</span><span className="lang-code">{l.code}</span></div>
-            <div className="lang-native">{l.native}</div><h3>{l.name}</h3><p>{l.desc}</p>
-            <div className="lang-card-bottom"><span>{l.level}</span><span className="circle-arrow"><ChevronLeft size={16}/></span></div>
-          </button>)}</div>
-          {shown.length===0&&<div className="empty-search">لم نعثر على لغة بهذا الاسم. جرّب البحث مرة أخرى.</div>}
-        </section>
-
-        <section className="dashboard-grid">
-          <article className="panel level-panel">
-            <div className="panel-heading"><div><span className="section-kicker">ملخص رحلتك</span><h3>مستواك الحالي</h3></div><span className="panel-icon"><Target size={19}/></span></div>
-            <div className="level-row"><div><strong>A1</strong><span>مبتدئ</span></div><div className="level-ring"><span>01</span></div></div>
-            <div className="progress-meta"><span>بداية رائعة، واصل التقدم</span><b>12%</b></div><div className="progress-track"><i style={{width:'12%'}}/></div>
-            <div className="stats-row"><div><Flame/><b>1</b><span>يوم متتالٍ</span></div><div><Clock3/><b>0.5</b><span>ساعة تعلّم</span></div><div><Trophy/><b>2</b><span>إنجازات</span></div></div>
-          </article>
-          <article className="panel daily-panel">
-            <div className="panel-heading"><div><span className="section-kicker">خطوة اليوم</span><h3>درس مقترح لك</h3></div><span className="panel-icon amber"><Sparkles size={19}/></span></div>
-            <div className="lesson-card"><div className="lesson-symbol">あ</div><div className="lesson-info"><span className="lesson-tag">اليابانية · أساسيات</span><h3>تعرّف على التحيات</h3><p>تعلّم أولى عبارات الترحيب والتعارف.</p><div className="lesson-meta"><span><Clock3 size={13}/> 8 دقائق</span><span><BookOpen size={13}/> درس 01</span></div></div></div>
-            <button className="lesson-button" onClick={()=>setModal('lesson')}>ابدأ الدرس <Play size={15} fill="currentColor"/></button>
-          </article>
-          <article className="panel focus-panel">
-            <div className="panel-heading"><div><span className="section-kicker">هدفك القادم</span><h3>خطوة صغيرة كل يوم</h3></div><span className="panel-icon violet"><Star size={19}/></span></div>
-            <div className="focus-visual"><div className="focus-circle"><span>١</span><small>من ٧ أيام</small></div><div><b>اصنع عادة التعلّم</b><p>خصص 10 دقائق يومياً للغة التي تحبها.</p></div></div>
-            <div className="focus-foot"><span className="online-dot"/> لا تحتاج إلى الكمال، فقط الاستمرار.</div>
-          </article>
-        </section>
-        <footer><div className="footer-brand"><span>✦</span> For My Wife</div><p>كل كلمة تتعلمها، تقرّبك من عالم جديد.</p><span className="copyright">صُنع بحبّ · 2027</span></footer>
-      </div>
-    </main>
-    {modal&&<div className="modal-backdrop" onClick={()=>setModal(null)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setModal(null)}><X size={19}/></button><div className="modal-icon">{modal==='lesson'?<Headphones/>:<Globe2/>}</div><span className="section-kicker">{modal==='lesson'?'درس اليوم':'رحلتك الجديدة'}</span><h2>{modal==='lesson'?'تعرّف على التحيات':'لنبدأ مع '+current.name}</h2><p>{modal==='lesson'?'في هذا الدرس ستتعرّف على عبارات الترحيب الأساسية باللغة اليابانية، مع أمثلة وتمارين قصيرة.':'قبل أن نبدأ، سنساعدك على اختيار نقطة البداية المناسبة. يمكنك إجراء اختبار تحديد مستوى قصير أو البدء من الأساسيات.'}</p><div className="modal-options"><button onClick={()=>setModal(null)}><GraduationCap size={18}/><span><b>{modal==='lesson'?'متابعة الدرس':'اختبار تحديد المستوى'}</b><small>{modal==='lesson'?'افتح محتوى الدرس التمهيدي':'اعرف مستواك قبل اختيار المسار'}</small></span><ChevronLeft size={17}/></button><button onClick={()=>setModal(null)}><BookOpen size={18}/><span><b>البدء من الصفر</b><small>ابدأ بالتدرج خطوة بخطوة</small></span><ChevronLeft size={17}/></button></div><div className="modal-hint">سيتم حفظ تقدمك عند تفعيل حسابك الشخصي.</div></div></div>}
-  </div>
+const nav = [{label:'الرئيسية',icon:House},{label:'مسارات التعلم',icon:GraduationCap},{label:'الاختبارات',icon:ClipboardCheck},{label:'المفردات',icon:BookOpen},{label:'المحادثة',icon:MessageCircle},{label:'إنجازاتي',icon:Trophy}]
+const storageKey='fmw-learning-v1'
+type Progress={done:string[]; answers:number; streak:number; minutes:number; selected:string}
+const initial:Progress={done:[],answers:0,streak:0,minutes:0,selected:'اليابانية'}
+const lessonId=(name:string)=>name+'-greetings'
+function App(){
+ const [active,setActive]=useState('الرئيسية')
+ const [selected,setSelected]=useState('اليابانية')
+ const [query,setQuery]=useState('')
+ const [menuOpen,setMenuOpen]=useState(false)
+ const [progress,setProgress]=useState<Progress>(initial)
+ const [lessonOpen,setLessonOpen]=useState(false)
+ const [lessonStep,setLessonStep]=useState(0)
+ const [answer,setAnswer]=useState('')
+ const [feedback,setFeedback]=useState<'correct'|'wrong'|null>(null)
+ const [profileName,setProfileName]=useState('متعلّم جديد')
+ const [editingName,setEditingName]=useState(false)
+ const [showProfile,setShowProfile]=useState(false)
+ useEffect(()=>{try{const saved=localStorage.getItem(storageKey);if(saved){const p=JSON.parse(saved) as Progress;setProgress(p);setSelected(p.selected||'اليابانية')}}catch{}},[])
+ useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify({...progress,selected}))}catch{}},[progress,selected])
+ const current=languages.find(l=>l.name===selected)||languages[0]
+ const shown=languages.filter(l=>l.name.includes(query)||l.native.toLowerCase().includes(query.toLowerCase()))
+ const completed=progress.done.includes(lessonId(selected))
+ const pct=completed?100:0
+ const setPage=(page:string)=>{setActive(page);setMenuOpen(false);setLessonOpen(false)}
+ const finishLesson=()=>{setProgress(p=>({...p,done:p.done.includes(lessonId(selected))?p.done:[...p.done,lessonId(selected)],minutes:p.minutes+8,streak:Math.max(1,p.streak)}));setLessonOpen(false);setLessonStep(0);setAnswer('');setFeedback(null);setActive('الرئيسية')}
+ const startLesson=()=>{setLessonOpen(true);setLessonStep(0);setAnswer('');setFeedback(null)}
+ const quizOptions=[current.greeting,current.thanks,current.goodbye]
+ const correctOption=current.greeting
+ const submitAnswer=()=>{if(!answer)return;setFeedback(answer===correctOption?'correct':'wrong');setProgress(p=>({...p,answers:p.answers+1}))}
+ const restart=()=>{setLessonStep(0);setAnswer('');setFeedback(null)}
+ return <div className="app-shell" dir="rtl">
+  <aside className={'sidebar '+(menuOpen?'open':'')}>
+   <div className="brand"><div className="brand-mark"><BookOpen size={23}/><Sparkles size={12}/></div><div><b>For My Wife</b><small>LEARN • GROW • EXPLORE</small></div></div>
+   <div className="side-label">مساحة التعلّم</div>
+   <nav>{nav.map(item=><button key={item.label} onClick={()=>setPage(item.label)} className={active===item.label?'nav-item active':'nav-item'}><item.icon size={19}/><span>{item.label}</span>{active===item.label&&<i/>}</button>)}</nav>
+   <div className="side-quote"><div className="quote-spark">✦</div><p>كل لغة جديدة،<br/>نافذة جديدة على العالم.</p><span>ابدأ بخطوة صغيرة اليوم</span><div className="quote-heart">♡</div></div>
+   <div className="side-footer"><span className="online-dot"/> يتم حفظ تقدمك على هذا الجهاز</div>
+  </aside>
+  <main className="main-area">
+   <header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMenuOpen(!menuOpen)}><Menu/></button><div className="crumb"><span>مساحة التعلّم</span><ChevronLeft size={14}/><b>{lessonOpen?'الدرس التفاعلي':active}</b></div><div className="top-actions"><label className="search"><Search size={18}/><input value={query} onChange={e=>{setQuery(e.target.value);setActive('مسارات التعلم')}} placeholder="ابحث عن لغة..." /></label><button className="profile-chip" onClick={()=>setShowProfile(true)}><div className="avatar">{profileName.slice(0,1)}</div><span>{profileName}</span><ChevronDown size={15}/></button></div></header>
+   <div className="content">
+   {lessonOpen? <section className="learning-view">
+    <button className="back-link" onClick={()=>setLessonOpen(false)}><ChevronLeft size={17}/> العودة إلى المسار</button>
+    <div className="learning-header"><div><span className="section-kicker">{current.flag} {current.name} · الوحدة الأولى</span><h1>التحيات والتعارف</h1><p>درس تفاعلي قصير: تعلّم العبارة، استمع إلى نطقها، ثم اختبر فهمك.</p></div><div className="lesson-progress"><b>{lessonStep+1} / 3</b><div className="progress-track"><i style={{width:((lessonStep+1)/3*100)+'%'}}/></div></div></div>
+    <div className="lesson-stage">
+     {lessonStep===0&&<><div className="stage-label"><BookOpen size={16}/> تعلّم العبارة</div><div className="phrase-card"><span className="phrase-script" dir="auto">{current.greeting}</span><span className="phrase-meaning">{current.hello}</span><span className="phrase-note">تُستخدم للتحية عند اللقاء</span><button className="audio-button" onClick={()=>{const utter=new SpeechSynthesisUtterance(current.greeting);utter.lang=({JP:'ja-JP',KR:'ko-KR',CN:'zh-CN',FR:'fr-FR',ES:'es-ES',EN:'en-US',IT:'it-IT',RU:'ru-RU'} as Record<string,string>)[current.code];speechSynthesis.speak(utter)}}><Volume2 size={18}/> استمع إلى النطق</button></div><div className="lesson-tip"><Sparkles size={17}/> كرّر العبارة بصوت مسموع ثلاث مرات لتثبيتها في ذاكرتك.</div></>}
+     {lessonStep===1&&<><div className="stage-label"><Languages size={16}/> مفردات أساسية</div><div className="vocab-grid">{[{word:current.greeting,meaning:'مرحباً'},{word:current.thanks,meaning:'شكراً'},{word:current.goodbye,meaning:'إلى اللقاء'},{word:current.welcome,meaning:'تشرفت بمعرفتك'}].map(v=><div className="vocab-card" key={v.word}><b dir="auto">{v.word}</b><span>{v.meaning}</span><button onClick={()=>{const u=new SpeechSynthesisUtterance(v.word);u.lang=({JP:'ja-JP',KR:'ko-KR',CN:'zh-CN',FR:'fr-FR',ES:'es-ES',EN:'en-US',IT:'it-IT',RU:'ru-RU'} as Record<string,string>)[current.code];speechSynthesis.speak(u)}} aria-label="استمع"><Volume2 size={15}/></button></div>)}</div></>}
+     {lessonStep===2&&<><div className="stage-label"><CircleHelp size={16}/> تحقق من فهمك</div><div className="question-card"><h2>أي عبارة تعني «مرحباً» باللغة {current.name}؟</h2><div className="answer-list">{quizOptions.map(o=><button key={o} className={'answer-option '+(answer===o?'selected':'')+(feedback&&o===correctOption?' correct':'')} onClick={()=>{setAnswer(o);setFeedback(null)}} dir="auto">{o}{answer===o&&<Check size={17}/>}</button>)}</div>{feedback&&<div className={feedback==='correct'?'feedback good':'feedback bad'}>{feedback==='correct'?'أحسنت! إجابة صحيحة.':'ليست هذه الإجابة. حاول اختيار العبارة التي تعني مرحباً.'}</div>}<button className="primary-btn" disabled={!answer} onClick={submitAnswer}>تحقق من الإجابة <ArrowUpLeft size={17}/></button></div></>}
+    </div>
+    <div className="lesson-controls"><button className="secondary-btn" disabled={lessonStep===0} onClick={()=>{setLessonStep(s=>s-1);setAnswer('');setFeedback(null)}}>السابق</button>{lessonStep<2?<button className="primary-btn" onClick={()=>setLessonStep(s=>s+1)}>التالي <ArrowUpLeft size={17}/></button>:<button className="primary-btn" disabled={feedback!=='correct'} onClick={finishLesson}><CheckCircle2 size={17}/> إكمال الدرس</button>}</div>
+   </section> : active==='الرئيسية'? <>
+    <section className="hero"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-copy"><div className="eyebrow"><Sparkles size={14}/> مساحتك الخاصة للتعلّم والنمو</div><h1>لغة جديدة،<br/><em>عالم جديد.</em></h1><p>رحلة تعلّم ممتعة صُمّمت لتكون كل خطوة فيها<br className="desktop"/> أقرب إلى حلمك.</p><button className="primary-btn" onClick={()=>setPage('مسارات التعلم')}>تابع رحلتك <ArrowUpLeft size={18}/></button><div className="hero-note"><span className="note-line"/> ثمانية عوالم بانتظارك</div></div><div className="hero-art" aria-hidden="true"><div className="moon"/><div className="arch arch-back"/><div className="arch arch-front"/><div className="book-glow"><BookOpen size={94} strokeWidth={1}/></div><div className="floating-word word-one">こんにちは</div><div className="floating-word word-two">Bonjour</div><div className="floating-star">✧</div><div className="hero-plant">✿</div></div><div className="hero-bottom"><span>01 / 08</span><div><i/><i/><i/><i/></div><span>اكتشف لغة تحبها</span></div></section>
+    <section className="section language-section"><div className="section-heading"><div><span className="section-kicker">اختر وجهتك</span><h2>أي لغة نكتشف اليوم؟</h2></div><button className="text-link" onClick={()=>setPage('مسارات التعلم')}>عرض كل المسارات <ChevronLeft size={16}/></button></div><div className="language-grid">{shown.map(l=><button key={l.code} className={'language-card '+l.tone+(selected===l.name?' chosen':'')} onClick={()=>{setSelected(l.name);setActive('مسارات التعلم')}}><div className="lang-card-top"><span className="flag">{l.flag}</span><span className="lang-code">{l.code}</span></div><div className="lang-native">{l.native}</div><h3>{l.name}</h3><p>{l.note}</p><div className="lang-card-bottom"><span>{progress.done.includes(lessonId(l.name))?'أكملت الدرس الأول':'المستوى التأسيسي'}</span><span className="circle-arrow"><ChevronLeft size={16}/></span></div></button>)}</div></section>
+    <section className="dashboard-grid"><article className="panel level-panel"><div className="panel-heading"><div><span className="section-kicker">ملخص رحلتك</span><h3>تقدمك في {current.name}</h3></div><span className="panel-icon"><Target size={19}/></span></div><div className="level-row"><div><strong>{completed?'1':'0'}</strong><span>دروس مكتملة</span></div><div className="level-ring"><span>{pct}%</span></div></div><div className="progress-meta"><span>{completed?'أحسنت! لقد أنهيت أول درس.':'ابدأ أول درس في مسارك'}</span><b>{pct}%</b></div><div className="progress-track"><i style={{width:pct+'%'}}/></div><div className="stats-row"><div><Flame/><b>{progress.streak}</b><span>أيام نشاط</span></div><div><Clock3/><b>{progress.minutes}</b><span>دقائق تعلّم</span></div><div><Trophy/><b>{progress.done.length}</b><span>إنجازات</span></div></div></article>
+    <article className="panel daily-panel"><div className="panel-heading"><div><span className="section-kicker">خطوة اليوم</span><h3>درس مقترح لك</h3></div><span className="panel-icon amber"><Sparkles size={19}/></span></div><div className="lesson-card"><div className="lesson-symbol">{current.alphabet.slice(0,1)}</div><div className="lesson-info"><span className="lesson-tag">{current.name} · أساسيات</span><h3>التحيات والتعارف</h3><p>تعلّم عبارات الترحيب والتعارف الأساسية.</p><div className="lesson-meta"><span><Clock3 size={13}/> 8 دقائق</span><span><BookOpen size={13}/> درس 01</span></div></div></div><button className="lesson-button" onClick={startLesson}>{completed?'مراجعة الدرس':'ابدأ الدرس'} <Play size={15} fill="currentColor"/></button></article>
+    <article className="panel focus-panel"><div className="panel-heading"><div><span className="section-kicker">هدفك القادم</span><h3>خطوة صغيرة كل يوم</h3></div><span className="panel-icon violet"><Star size={19}/></span></div><div className="focus-visual"><div className="focus-circle"><span>{progress.done.length}</span><small>دروس مكتملة</small></div><div><b>اصنع عادة التعلّم</b><p>خصص 10 دقائق يومياً للغة التي تحبها.</p></div></div><div className="focus-foot"><span className="online-dot"/> يتم حفظ إنجازاتك تلقائياً على جهازك.</div></article></section>
+   </>: active==='مسارات التعلم'? <section className="page-section"><div className="page-heading"><span className="section-kicker">مساراتك الشخصية</span><h1>اختر لغة وابدأ التعلّم</h1><p>لكل لغة مسار تأسيسي يمكنك البدء به الآن. سيتم حفظ تقدم كل لغة بشكل مستقل.</p></div><div className="path-layout"><div className="path-language-list">{languages.map(l=><button key={l.code} onClick={()=>setSelected(l.name)} className={selected===l.name?'path-language active':'path-language'}><span>{l.flag}</span><b>{l.name}</b><small>{progress.done.includes(lessonId(l.name))?'1 / 1 مكتمل':'0 / 1 مكتمل'}</small></button>)}</div><div className="path-detail"><div className="path-title"><span className="flag large">{current.flag}</span><div><span className="section-kicker">{current.native} · {current.code}</span><h2>مسار {current.name}</h2><p>{current.note}</p></div></div><div className="path-level"><div className="level-badge">A1</div><div><b>المستوى التأسيسي</b><span>ابدأ بالتعارف والتحيات والمفردات اليومية.</span></div><span className="path-status">{completed?'مكتمل':'متاح الآن'}</span></div><div className="module-card"><div className="module-number">01</div><div className="module-copy"><span>الوحدة الأولى · 8 دقائق</span><h3>التحيات والتعارف</h3><p>العبارات الأولى، مفردات أساسية، وسؤال قصير.</p></div><span className={completed?'done-icon':'module-icon'}>{completed?<CheckCircle2/>:<Play/>}</span></div><button className="primary-btn path-start" onClick={startLesson}>{completed?'إعادة الدرس':'ابدأ الوحدة الأولى'} <ArrowUpLeft size={17}/></button></div></div></section>
+   </>: active==='الاختبارات'? <section className="page-section"><div className="page-heading"><span className="section-kicker">اختبر ما تعلمته</span><h1>مركز الاختبارات</h1><p>اختبار قصير مرتبط باللغة المحددة. أكمل الدرس أولاً لتثبيت الأساسيات.</p></div><div className="test-panel"><div className="test-icon"><ClipboardCheck size={28}/></div><div><span className="section-kicker">{current.flag} {current.name}</span><h2>اختبار التحيات والتعارف</h2><p>سؤال اختيار من متعدد لقياس فهمك للعبارات الأولى.</p><span className="test-meta">سؤال واحد · دون مؤقت</span></div><button className="primary-btn" onClick={()=>{setLessonOpen(true);setLessonStep(2);setAnswer('');setFeedback(null)}}>ابدأ الاختبار <ArrowUpLeft size={17}/></button></div><div className="info-note"><LockKeyhole size={17}/> اختبار تحديد المستوى الشامل سيُضاف بعد بناء وحدات كافية لكل لغة، حتى تكون نتيجته دقيقة وليست تخميناً.</div></section>
+   </>: active==='المفردات'? <section className="page-section"><div className="page-heading"><span className="section-kicker">دفتر الكلمات</span><h1>مفردات {current.name}</h1><p>مجموعة الكلمات الأساسية في الوحدة الأولى. اضغط رمز الصوت لسماع النطق.</p></div><div className="vocab-grid full">{[{word:current.greeting,meaning:'مرحباً'},{word:current.thanks,meaning:'شكراً'},{word:current.goodbye,meaning:'إلى اللقاء'},{word:current.welcome,meaning:'تشرفت بمعرفتك'}].map(v=><div className="vocab-card" key={v.word}><b dir="auto">{v.word}</b><span>{v.meaning}</span><button onClick={()=>{const u=new SpeechSynthesisUtterance(v.word);u.lang=({JP:'ja-JP',KR:'ko-KR',CN:'zh-CN',FR:'fr-FR',ES:'es-ES',EN:'en-US',IT:'it-IT',RU:'ru-RU'} as Record<string,string>)[current.code];speechSynthesis.speak(u)}}><Volume2 size={15}/></button></div>)}</div><div className="info-note"><BookMarked size={17}/> هذه مفردات الوحدة التأسيسية. ستُضاف مراجعة متباعدة وبطاقات حفظ بعد توسيع بنك الكلمات.</div></section>
+   </>: active==='المحادثة'? <section className="page-section"><div className="page-heading"><span className="section-kicker">تدرّب على التواصل</span><h1>عبارات المحادثة</h1><p>تدرّب على عبارات التعارف الأساسية باللغة {current.name}.</p></div><div className="conversation-card"><div className="conversation-bubble"><span>{current.greeting}</span><small>مرحباً</small></div><div className="conversation-bubble reply"><span>{current.welcome}</span><small>تشرفت بمعرفتك</small></div><div className="conversation-actions"><button className="secondary-btn" onClick={()=>{const u=new SpeechSynthesisUtterance(current.greeting+' . '+current.welcome);u.lang=({JP:'ja-JP',KR:'ko-KR',CN:'zh-CN',FR:'fr-FR',ES:'es-ES',EN:'en-US',IT:'it-IT',RU:'ru-RU'} as Record<string,string>)[current.code];speechSynthesis.speak(u)}}><Volume2 size={17}/> استمع للحوار</button><button className="primary-btn" onClick={startLesson}>تدرّب في الدرس <ArrowUpLeft size={17}/></button></div></div><div className="info-note"><MessageCircle size={17}/> هذه تدريبات عبارات مسجلة مسبقاً داخل المنصة؛ المحادثة الحرة مع الذكاء الاصطناعي والتقييم الصوتي ليسا مفعّلين بعد.</div></section>
+   </>: <section className="page-section"><div className="page-heading"><span className="section-kicker">رحلتك بالأرقام</span><h1>إنجازاتي وتقدمي</h1><p>ملخص نشاطك المحفوظ على هذا الجهاز.</p></div><div className="achievement-grid"><div className="achievement-card"><BookOpen/><b>{progress.done.length}</b><span>دروس مكتملة</span></div><div className="achievement-card"><Clock3/><b>{progress.minutes}</b><span>دقائق تعلّم</span></div><div className="achievement-card"><ClipboardCheck/><b>{progress.answers}</b><span>محاولات اختبار</span></div><div className="achievement-card"><Flame/><b>{progress.streak}</b><span>أيام نشاط</span></div></div><div className="progress-list"><h2>تقدم اللغات</h2>{languages.map(l=><div className="progress-language" key={l.code}><span>{l.flag} {l.name}</span><div className="progress-track"><i style={{width:progress.done.includes(lessonId(l.name))?'100%':'0%'}}/></div><b>{progress.done.includes(lessonId(l.name))?'100%':'0%'}</b></div>)}</div><div className="info-note"><LockKeyhole size={17}/> تقدمك محفوظ محلياً في هذا المتصفح فقط حالياً. ربط الحساب والمزامنة بين الأجهزة يحتاجان إلى إعداد قاعدة بيانات وخدمة تسجيل دخول.</div></section>}
+   <footer><div className="footer-brand"><span>✦</span> For My Wife</div><p>كل كلمة تتعلمها، تقرّبك من عالم جديد.</p><span className="copyright">صُنع بحبّ · 2027</span></footer>
+   </div>
+  </main>
+  {showProfile&&<div className="modal-backdrop" onClick={()=>setShowProfile(false)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setShowProfile(false)}><X size={19}/></button><div className="modal-icon"><Globe2/></div><span className="section-kicker">ملف التعلّم المحلي</span><h2>مرحباً بك في رحلتك</h2><p>يمكنك اختيار اسم يظهر في واجهتك. لا يتطلب ذلك حساباً في هذه النسخة.</p>{editingName?<input className="name-input" value={profileName} onChange={e=>setProfileName(e.target.value)} maxLength={28}/>:<div className="profile-name-display">{profileName}</div>}<div className="modal-options"><button onClick={()=>setEditingName(v=>!v)}><Star size={18}/><span><b>{editingName?'حفظ الاسم':'تغيير الاسم'}</b><small>اسم عرض محفوظ على هذا الجهاز</small></span><ChevronLeft size={17}/></button><button onClick={()=>{setProgress(initial);setSelected('اليابانية');setShowProfile(false)}}><RotateCcw size={18}/><span><b>إعادة ضبط التقدم</b><small>حذف الدروس المكتملة والإحصاءات المحلية</small></span><ChevronLeft size={17}/></button></div><div className="modal-hint">لا توجد مزامنة سحابية أو حساب مستخدم بعد.</div></div></div>}
+ </div>
 }
 export default App
