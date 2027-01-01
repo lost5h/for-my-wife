@@ -99,7 +99,7 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
         const chapterResponse=await fetch(chapterUrl.toString())
         if(!chapterResponse.ok)break
         const payload=await chapterResponse.json();const rows=Array.isArray(payload.chapters)?payload.chapters:[]
-        totalChapters=Number(payload.total)||rows.length
+        totalChapters=Number(payload.total)||Number(payload.total_count)||(rows.length===300?page*300+1:rows.length)
         for(const item of rows){
          const id=String(item.hid||'').trim()
          if(!id||!/^([A-Za-z0-9_-]+)$/.test(id))continue
@@ -219,7 +219,7 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
   {selected&&<div className="manhwa-detail"><button className="back-link" onClick={()=>{setSelected(null);setError('')}}><ChevronLeft size={17}/> العودة إلى المكتبة</button>
    <div className="manhwa-detail-head">{coverOf(selected)&&<img src={coverOf(selected)} alt=""/>}<div><span className="section-kicker">{selected.attributes.originalLanguage==='ko'?'أصل كوري':'أصل صيني'} · {selected.attributes.status==='completed'?'مكتملة':'مستمرة'}</span><h2>{titleOf(selected)}</h2><p>{selected.attributes.description?.ar||selected.attributes.description?.en||'لا يتوفر وصف مترجم لهذا العمل.'}</p></div></div>
    <h3 className="manhwa-chapter-title"><Languages size={18}/> الفصول المتاحة للترجمة ({chapters.length})</h3>
-   {chapterLoading?<div className="manhwa-loading"><LoaderCircle className="spin"/> جارٍ تحميل جميع الفصول...</div>:<div className="manhwa-chapters">{chapters.map(c=><button key={c.id} onClick={()=>openChapter(c)}><span><b>الفصل {c.attributes.chapter||'—'}</b><small>{c.attributes.title||'بدون عنوان'} · {c.attributes.pages} صفحة · {sourceLanguages[c.attributes.translatedLanguage]?.name||c.attributes.translatedLanguage.toUpperCase()} · {c.sourceName||'MangaDex'}</small></span><BookOpen size={16}/></button>)}</div>}
+   {chapterLoading?<div className="manhwa-loading"><LoaderCircle className="spin"/> جارٍ تحميل جميع الفصول...</div>:<div className="manhwa-chapters">{chapters.map(c=><button key={c.id} onClick={()=>openChapter(c)}><span><b>الفصل {c.attributes.chapter||'—'}</b><small>{c.attributes.title||'بدون عنوان'} · {c.attributes.pages?c.attributes.pages+' صفحة · ':''}{sourceLanguages[c.attributes.translatedLanguage]?.name||c.attributes.translatedLanguage.toUpperCase()} · {c.sourceName||'MangaDex'}</small></span><BookOpen size={16}/></button>)}</div>}
    <p className="manhwa-credit">نجمع الفصول الإنجليزية من MangaDex وComick، ونستخدم لغة كل فصل الفعلية عند قراءة النص وترجمته.</p>
   </div>}
   {!selected&&<>{loading?<div className="manhwa-loading"><LoaderCircle className="spin"/> جارٍ استكشاف المكتبة...</div>:<div className="manhwa-grid">{items.map(m=><button className="manhwa-card" key={m.id} onClick={()=>openManga(m)}>{coverOf(m)?<img src={coverOf(m)} alt="" loading="lazy"/>:<div className="manhwa-cover-placeholder"><BookOpen/></div>}<span className="manhwa-card-copy"><b>{titleOf(m)}</b><small>{m.attributes.originalLanguage==='ko'?'كورية':'صينية'} · {m.attributes.year||'—'}</small></span></button>)}</div>}
