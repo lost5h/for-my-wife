@@ -9,7 +9,7 @@ export const a1UnitTitles = [
   'التحيات والتعارف','الأبجدية والأصوات','الأرقام والوقت','الأشخاص والعائلة',
   'الأشياء والأماكن','الروتين اليومي','الطعام والتسوّق','مراجعة المستوى A1'
 ]
-const languageData: Record<string, { alphabet: string[]; units: [string,string,string,string][]; grammar: string; rule: string; dialogue: [string,string]; culture: string }> = {
+const languageData: Record<string, { alphabet: string[]; units: [string,string,string][]; grammar: string; rule: string; dialogue: [string,string]; culture: string }> = {
  JP: { alphabet:['あ','い','う','え','お'], units:[
   [['あ','صوت a','آ'],['い','صوت i','إي'],['う','صوت u','أو'],['え','صوت e','إيه']],
   [['いち','واحد','إيتشي'],['に','اثنان','ني'],['さん','ثلاثة','سان'],['よじ','الساعة الرابعة','يوجي']],
