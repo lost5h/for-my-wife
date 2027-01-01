@@ -1,14 +1,16 @@
 export async function onRequest(context: { request: Request; params: { path?: string | string[] } }) {
   const incoming = new URL(context.request.url)
   const route = context.params.path || ''
-  const path = Array.isArray(route) ? route.join('/') : route
-  const safePath = path.replace(/^\\/+|\\/+$/g, '')
+  const rawPath = Array.isArray(route) ? route.join('/') : route
+  const parts = rawPath.split('/').filter(Boolean)
+  const validId = (value: string | undefined) => !!value && /^[A-Za-z0-9_-]+$/.test(value)
   const allowed =
-    /^v1\\.0\\/search$/.test(safePath) ||
-    /^comic\\/[A-Za-z0-9_-]+$/.test(safePath) ||
-    /^comic\\/[A-Za-z0-9_-]+\\/chapters$/.test(safePath) ||
-    /^chapter\\/[A-Za-z0-9_-]+$/.test(safePath)
+    (parts.length === 2 && parts[0] === 'v1.0' && parts[1] === 'search') ||
+    (parts.length === 2 && parts[0] === 'comic' && validId(parts[1])) ||
+    (parts.length === 3 && parts[0] === 'comic' && validId(parts[1]) && parts[2] === 'chapters') ||
+    (parts.length === 2 && parts[0] === 'chapter' && validId(parts[1]))
   if (!allowed) return new Response('Not found', { status: 404 })
+  const safePath = parts.join('/')
   const target = new URL('https://api.comick.dev/' + safePath)
   for (const [key, value] of incoming.searchParams) target.searchParams.append(key, value)
   try {
