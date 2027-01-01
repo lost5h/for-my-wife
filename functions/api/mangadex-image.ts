@@ -5,7 +5,7 @@ export async function onRequest(context: { request: Request }) {
   let target: URL
   try { target = new URL(raw) } catch { return new Response('Invalid URL', { status: 400 }) }
   const host = target.hostname
-  if (target.protocol !== 'https:' || !(host === 'uploads.mangadex.org' || host.endsWith('.mangadex.network'))) {
+  if (target.protocol !== 'https:' || !(host === 'uploads.mangadex.org' || host.endsWith('.mangadex.network') || host === 'meo.comick.pictures')) {
     return new Response('Host not allowed', { status: 403 })
   }
   try {
