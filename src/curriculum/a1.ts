@@ -85,17 +85,9 @@ const languageData: Record<string, { alphabet: string[]; units: [string,string,s
 }
 export function getA1Lesson(code: string, unitIndex: number): A1Lesson {
   const data = languageData[code] ?? languageData.EN
-  if (unitIndex === 0) return {
-    title:a1UnitTitles[0], subtitle:'ابدأ محادثة بسيطة وتعرّف إلى التحيات الأساسية.',
-    words:[['こんにちは','مرحباً','كونّيتشيوا'],['ありがとう','شكراً','أريغاتو'],['はい','نعم','هاي'],['いいえ','لا','إييه']].map(([word,meaning,pronunciation])=>({word,meaning,pronunciation}))
-      .map((w,i)=> code==='JP'?w: w),
-    grammarTitle:'بناء جملة تعريف بسيطة', grammar:data.grammar,
-    dialogue:data.dialogue, question:'ما معنى العبارة الأولى في الحوار؟',options:[data.dialogue[0],'شكراً','إلى اللقاء'],correct:data.dialogue[0],
-    culture:data.culture
-  }
   const raw = data.units[unitIndex-1] ?? data.units[0]
   const words = raw.map(([word,meaning,pronunciation])=>({word,meaning,pronunciation}))
-  const title = a1UnitTitles[unitIndex]
+  const title = a1UnitTitles[unitIndex] ?? a1UnitTitles[1]
   const grammarTitle = unitIndex===1?'التعرّف إلى الحروف والأصوات':unitIndex===2?'الأعداد والتعبير عن الوقت':unitIndex===3?'أسماء أفراد العائلة':unitIndex===4?'أسماء الأشياء والأماكن':unitIndex===5?'أفعال الحياة اليومية':unitIndex===6?'الطلب والسؤال عن السعر':'مراجعة المفردات الأساسية'
   return {
     title, subtitle:'تعلّم كلمات عملية، ثم استخدمها في جمل ومواقف قصيرة.',
