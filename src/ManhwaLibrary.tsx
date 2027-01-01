@@ -65,7 +65,7 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
   try{
    const r=await fetch('/api/mangadex/at-home/server/'+c.id);if(!r.ok)throw new Error('تعذر جلب صفحات الفصل.')
    const data=await r.json()
-   const base=String(data.baseUrl||'').replace(/\\/$/,'')
+   const base=String(data.baseUrl||'').replace(/\/$/,'')
    const chapterData=data.chapter||{}
    const hash=chapterData.hash
    const fullPages=Array.isArray(chapterData.data)?chapterData.data:[]
