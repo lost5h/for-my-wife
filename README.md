@@ -32,3 +32,11 @@ npm run build
 إعدادات Cloudflare Pages:
 - Build command: `npm run build`
 - Build output directory: `dist`
+
+
+## الحسابات والمزامنة السحابية
+- تسجيل الدخول وإنشاء حساب بالبريد الإلكتروني وكلمة المرور عبر Supabase Auth.
+- مزامنة تقدم المستخدم واللغة المختارة في جدول `user_progress` مع سياسات Row Level Security.
+- يلزم إنشاء مشروع Supabase، وتشغيل `supabase/schema.sql` في SQL Editor، ثم إضافة متغيري `VITE_SUPABASE_URL` و`VITE_SUPABASE_ANON_KEY` في إعدادات Cloudflare Pages (Production وPreview) وإعادة النشر.
+- لا تضع `service_role` key في الواجهة أو في متغيرات `VITE_`.
+- إذا لم تُضف إعدادات Supabase، يظل الموقع يعمل مع الحفظ المحلي فقط.
