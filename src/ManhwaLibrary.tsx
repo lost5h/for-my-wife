@@ -61,9 +61,11 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
   setSelected(m);setChapterLoading(true);setChapters([]);setError('')
   try{
    const all:Chapter[]=[];const seen=new Set<string>();let offset=0;let total=Infinity
-   // Ask MangaDex for every available language, not English-only chapters.
+   // Only request chapters in the manga's original language (Korean/Chinese), which the OCR engine supports.
+   const originalLanguage=m.attributes.originalLanguage
+   if(!['ko','zh'].includes(originalLanguage))throw new Error('لغة الأصل لهذا العمل غير مدعومة حالياً؛ تتوفر حالياً الأعمال الكورية والصينية.')
    while(offset<total){
-    const p=new URLSearchParams({limit:'100',offset:String(offset),'order[chapter]':'asc','contentRating[]':'safe','includes[]':'scanlation_group'})
+    const p=new URLSearchParams({limit:'100',offset:String(offset),'translatedLanguage[]':originalLanguage,'order[chapter]':'asc','contentRating[]':'safe','includes[]':'scanlation_group'})
     const r=await fetch('/api/mangadex/manga/'+m.id+'/feed?'+p.toString())
     if(r.status===429){await wait(1200);continue}
     if(!r.ok)throw new Error('تعذر تحميل قائمة الفصول (HTTP '+r.status+').')
@@ -100,27 +102,40 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
   }catch(e){setReaderError(e instanceof Error?e.message:'تعذر تحميل صفحات الفصل.')}finally{setPagesLoading(false)}
  }
  const translateChapter=async()=>{
-  if(!reading||translationBusy)return
-  const source=sourceLanguages[reading.attributes.translatedLanguage]
-  if(!source){setReaderError('لغة هذا الفصل غير مدعومة حالياً في محرك قراءة النصوص.');return}
+  if(!reading||!selected||translationBusy)return
+  const source=sourceLanguages[selected.attributes.originalLanguage]
+  if(!source){setReaderError('لغة الأصل غير مدعومة حالياً.');return}
   if(source.code===lang.code){setReaderError('الفصل منشور باللغة المختارة بالفعل.');setTranslationActive(false);return}
   setTranslationBusy(true);setReaderError('')
+  let worker:any
   try{
    const T=await loadOcr()
-   const worker=await T.createWorker(source.ocr)
+   worker=await T.createWorker(source.ocr)
    const updated=[...pages]
+   const cache=new Map<string,string>()
+   const translateCached=async(value:string)=>{
+    const key=value.trim()
+    if(cache.has(key))return cache.get(key)!
+    const translated=await translateText(key,source.code,lang.code)
+    cache.set(key,translated);return translated
+   }
    for(let i=0;i<updated.length;i++){
     if(updated[i].overlays?.length)continue
     setPages(old=>old.map((p,index)=>index===i?{...p,busy:true,error:undefined}:p))
     try{
      const [result,size]=await Promise.all([worker.recognize(updated[i].url),imageSize(updated[i].url)])
-     const lines=(result.data.lines||[]).filter((line:any)=>String(line.text||'').trim()&&line.bbox)
-     const overlays:Overlay[]=[]
-     for(const line of lines){
-      const box=line.bbox;const original=String(line.text).trim()
-      const translated=await translateText(original,source.code,lang.code)
-      overlays.push({text:translated,left:box.x0/size.width*100,top:box.y0/size.height*100,width:(box.x1-box.x0)/size.width*100,height:(box.y1-box.y0)/size.height*100})
+     const lines=(result.data.lines||[]).filter((line:any)=>String(line.text||'').trim().length>1&&line.bbox)
+     // Translate several speech lines at once rather than waiting for each network request.
+     const translatedLines:string[]=[]
+     for(let start=0;start<lines.length;start+=4){
+      const group=lines.slice(start,start+4)
+      const values=await Promise.all(group.map((line:any)=>translateCached(String(line.text).trim())))
+      translatedLines.push(...values)
      }
+     const overlays:Overlay[]=lines.map((line:any,index:number)=>{
+      const box=line.bbox
+      return {text:translatedLines[index],left:box.x0/size.width*100,top:box.y0/size.height*100,width:(box.x1-box.x0)/size.width*100,height:(box.y1-box.y0)/size.height*100}
+     })
      updated[i]={...updated[i],overlays}
      setPages(old=>old.map((p,index)=>index===i?{...p,overlays,busy:false}:p))
     }catch(e){
@@ -129,10 +144,9 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
      setPages(old=>old.map((p,index)=>index===i?{...p,busy:false,error:message}:p))
     }
    }
-   await worker.terminate()
    setTranslationActive(true)
-   if(updated.some(p=>p.error))setReaderError('تمت ترجمة الصفحات التي أمكن قراءتها، وبعض الصفحات تحتاج إلى المحاولة مجدداً.')
-  }catch(e){setReaderError(e instanceof Error?e.message:'تعذرت تهيئة الترجمة.')}finally{setTranslationBusy(false)}
+   if(updated.some(p=>p.error))setReaderError('ترجمت الصفحات الممكنة، لكن تعذرت معالجة بعض الصفحات. يمكنك إعادة المحاولة.')
+  }catch(e){setReaderError(e instanceof Error?e.message:'تعذرت تهيئة الترجمة.')}finally{if(worker)await worker.terminate();setTranslationBusy(false)}
  }
  useEffect(()=>{search()},[])
  return <section className="page-section manhwa-page">
@@ -147,9 +161,9 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
   {error&&<div className="manhwa-message">{error}</div>}
   {selected&&<div className="manhwa-detail"><button className="back-link" onClick={()=>{setSelected(null);setError('')}}><ChevronLeft size={17}/> العودة إلى المكتبة</button>
    <div className="manhwa-detail-head">{coverOf(selected)&&<img src={coverOf(selected)} alt=""/>}<div><span className="section-kicker">{selected.attributes.originalLanguage==='ko'?'أصل كوري':'أصل صيني'} · {selected.attributes.status==='completed'?'مكتملة':'مستمرة'}</span><h2>{titleOf(selected)}</h2><p>{selected.attributes.description?.ar||selected.attributes.description?.en||'لا يتوفر وصف مترجم لهذا العمل.'}</p></div></div>
-   <h3 className="manhwa-chapter-title"><Languages size={18}/> جميع الفصول المتاحة على المصدر ({chapters.length})</h3>
+   <h3 className="manhwa-chapter-title"><Languages size={18}/> فصول اللغة الأصلية فقط ({chapters.length})</h3>
    {chapterLoading?<div className="manhwa-loading"><LoaderCircle className="spin"/> جارٍ تحميل جميع الفصول...</div>:<div className="manhwa-chapters">{chapters.map(c=><button key={c.id} onClick={()=>openChapter(c)}><span><b>الفصل {c.attributes.chapter||'—'}</b><small>{c.attributes.title||'بدون عنوان'} · {c.attributes.pages} صفحة · {sourceLanguages[c.attributes.translatedLanguage]?.name||c.attributes.translatedLanguage.toUpperCase()}</small></span><BookOpen size={16}/></button>)}</div>}
-   <p className="manhwa-credit">يعرض الموقع الفصول المتاحة فعلياً لدى MangaDex، وقد تختلف التغطية بين الأعمال ومجموعات النشر.</p>
+   <p className="manhwa-credit">نعرض هنا الفصول المنشورة باللغة الأصلية للعمل فقط. قد لا تكون كل الفصول منشورة على MangaDex.</p>
   </div>}
   {!selected&&<>{loading?<div className="manhwa-loading"><LoaderCircle className="spin"/> جارٍ استكشاف المكتبة...</div>:<div className="manhwa-grid">{items.map(m=><button className="manhwa-card" key={m.id} onClick={()=>openManga(m)}>{coverOf(m)?<img src={coverOf(m)} alt="" loading="lazy"/>:<div className="manhwa-cover-placeholder"><BookOpen/></div>}<span className="manhwa-card-copy"><b>{titleOf(m)}</b><small>{m.attributes.originalLanguage==='ko'?'كورية':'صينية'} · {m.attributes.year||'—'}</small></span></button>)}</div>}
   <div className="manhwa-footer"><span>المصدر: MangaDex API</span><a href="https://mangadex.org" target="_blank" rel="noreferrer">زيارة MangaDex <ExternalLink size={14}/></a><button onClick={search}><RefreshCw size={14}/> تحديث المكتبة</button></div></>}
