@@ -61,11 +61,13 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
   setSelected(m);setChapterLoading(true);setChapters([]);setError('')
   try{
    const all:Chapter[]=[];const seen=new Set<string>();let offset=0;let total=Infinity
-   // Only request chapters in the manga's original language (Korean/Chinese), which the OCR engine supports.
+   // MangaDex rarely hosts raw Korean/Chinese chapters; request every language supported by the reader, then OCR from each chapter's actual language.
    const originalLanguage=m.attributes.originalLanguage
-   if(!['ko','zh'].includes(originalLanguage))throw new Error('لغة الأصل لهذا العمل غير مدعومة حالياً؛ تتوفر حالياً الأعمال الكورية والصينية.')
+   if(!['ko','zh'].includes(originalLanguage))throw new Error('هذا القسم مخصص حالياً للمانهوا الكورية والصينية.')
+   const chapterLanguages=['ko','zh','ja','en','fr','es','it','ru']
    while(offset<total){
-    const p=new URLSearchParams({limit:'100',offset:String(offset),'translatedLanguage[]':originalLanguage,'order[chapter]':'asc','contentRating[]':'safe','includes[]':'scanlation_group'})
+    const p=new URLSearchParams({limit:'100',offset:String(offset),'order[chapter]':'asc','contentRating[]':'safe','includes[]':'scanlation_group'})
+    chapterLanguages.forEach(language=>p.append('translatedLanguage[]',language))
     const r=await fetch('/api/mangadex/manga/'+m.id+'/feed?'+p.toString())
     if(r.status===429){await wait(1200);continue}
     if(!r.ok)throw new Error('تعذر تحميل قائمة الفصول (HTTP '+r.status+').')
@@ -81,7 +83,7 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
     if(Number.isFinite(an)&&Number.isFinite(bn)&&an!==bn)return an-bn
     return (a.attributes.chapter||'').localeCompare(b.attributes.chapter||'',undefined,{numeric:true})
    })
-   setChapters(all);if(!all.length)setError('لم يعثر MangaDex على فصول متاحة لهذا العمل. قد تكون الفصول غير منشورة على المصدر.')
+   setChapters(all);if(!all.length)setError('لم يعثر MangaDex على فصول منشورة بأي من اللغات الثماني المدعومة لهذا العمل. قد لا تكون له فصول على المصدر.')
   }catch(e){setError(e instanceof Error?e.message:'تعذر تحميل الفصول.')}finally{setChapterLoading(false)}
  }
  const openChapter=async(c:Chapter)=>{
@@ -161,9 +163,9 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
   {error&&<div className="manhwa-message">{error}</div>}
   {selected&&<div className="manhwa-detail"><button className="back-link" onClick={()=>{setSelected(null);setError('')}}><ChevronLeft size={17}/> العودة إلى المكتبة</button>
    <div className="manhwa-detail-head">{coverOf(selected)&&<img src={coverOf(selected)} alt=""/>}<div><span className="section-kicker">{selected.attributes.originalLanguage==='ko'?'أصل كوري':'أصل صيني'} · {selected.attributes.status==='completed'?'مكتملة':'مستمرة'}</span><h2>{titleOf(selected)}</h2><p>{selected.attributes.description?.ar||selected.attributes.description?.en||'لا يتوفر وصف مترجم لهذا العمل.'}</p></div></div>
-   <h3 className="manhwa-chapter-title"><Languages size={18}/> فصول اللغة الأصلية فقط ({chapters.length})</h3>
+   <h3 className="manhwa-chapter-title"><Languages size={18}/> الفصول المتاحة للترجمة ({chapters.length})</h3>
    {chapterLoading?<div className="manhwa-loading"><LoaderCircle className="spin"/> جارٍ تحميل جميع الفصول...</div>:<div className="manhwa-chapters">{chapters.map(c=><button key={c.id} onClick={()=>openChapter(c)}><span><b>الفصل {c.attributes.chapter||'—'}</b><small>{c.attributes.title||'بدون عنوان'} · {c.attributes.pages} صفحة · {sourceLanguages[c.attributes.translatedLanguage]?.name||c.attributes.translatedLanguage.toUpperCase()}</small></span><BookOpen size={16}/></button>)}</div>}
-   <p className="manhwa-credit">نعرض هنا الفصول المنشورة باللغة الأصلية للعمل فقط. قد لا تكون كل الفصول منشورة على MangaDex.</p>
+   <p className="manhwa-credit">قد تكون الفصول المتاحة بلغة مترجمة مثل الإنجليزية؛ نقرأ نص لغة الفصل الفعلية ثم نترجمه إلى اللغة التي تختارها.</p>
   </div>}
   {!selected&&<>{loading?<div className="manhwa-loading"><LoaderCircle className="spin"/> جارٍ استكشاف المكتبة...</div>:<div className="manhwa-grid">{items.map(m=><button className="manhwa-card" key={m.id} onClick={()=>openManga(m)}>{coverOf(m)?<img src={coverOf(m)} alt="" loading="lazy"/>:<div className="manhwa-cover-placeholder"><BookOpen/></div>}<span className="manhwa-card-copy"><b>{titleOf(m)}</b><small>{m.attributes.originalLanguage==='ko'?'كورية':'صينية'} · {m.attributes.year||'—'}</small></span></button>)}</div>}
   <div className="manhwa-footer"><span>المصدر: MangaDex API</span><a href="https://mangadex.org" target="_blank" rel="noreferrer">زيارة MangaDex <ExternalLink size={14}/></a><button onClick={search}><RefreshCw size={14}/> تحديث المكتبة</button></div></>}
