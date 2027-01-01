@@ -41,10 +41,22 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
   setSelected(m);setChapterLoading(true);setChapters([]);setError('')
   try{
    // English is the source chapter language; other languages are only a fallback when no English chapter exists.
-   const p=new URLSearchParams({limit:'100','translatedLanguage[]':'en','order[chapter]':'asc','contentRating[]':'safe'})
-   const r=await fetch('/api/mangadex/manga/'+m.id+'/feed?'+p.toString());if(!r.ok)throw new Error('تعذر تحميل قائمة الفصول.')
-   const data=await r.json();let found:Chapter[]=data.data||[]
-   if(!found.length){const fallback=new URLSearchParams({limit:'100','translatedLanguage[]':m.attributes.originalLanguage,'order[chapter]':'asc','contentRating[]':'safe'});const fr=await fetch('/api/mangadex/manga/'+m.id+'/feed?'+fallback.toString());if(fr.ok){const fd=await fr.json();found=fd.data||[]}}
+   const fetchAllChapters=async(language:string)=>{
+    const all:Chapter[]=[];const seen=new Set<string>();let offset=0;let total=Infinity
+    while(offset<total){
+     const p=new URLSearchParams({limit:'100',offset:String(offset),'translatedLanguage[]':language,'order[chapter]':'asc','contentRating[]':'safe'})
+     const r=await fetch('/api/mangadex/manga/'+m.id+'/feed?'+p.toString())
+     if(!r.ok)throw new Error('تعذر تحميل قائمة الفصول (HTTP '+r.status+').')
+     const data=await r.json();const batch:Chapter[]=Array.isArray(data.data)?data.data:[]
+     total=Number(data.total)||0
+     for(const chapter of batch){if(chapter?.id&&!seen.has(chapter.id)){seen.add(chapter.id);all.push(chapter)}}
+     if(!batch.length||batch.length<100)break
+     offset+=batch.length
+    }
+    return all
+   }
+   let found=await fetchAllChapters('en')
+   if(!found.length&&m.attributes.originalLanguage!=='en')found=await fetchAllChapters(m.attributes.originalLanguage)
    setChapters(found);if(!found.length)setError('لم يعثر المصدر على فصول إنجليزية أو بلغتها الأصلية لهذا العمل.')
   }catch(e){setError(e instanceof Error?e.message:'تعذر تحميل الفصول.')}finally{setChapterLoading(false)}
  }
@@ -52,10 +64,17 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
   setReading(c);setPages([]);setPagesLoading(true);setError('')
   try{
    const r=await fetch('/api/mangadex/at-home/server/'+c.id);if(!r.ok)throw new Error('تعذر جلب صفحات الفصل.')
-   const data=await r.json();const base=data.baseUrl;const hash=data.chapter.hash;const names=data.chapter.data||data.chapter.dataSaver||[]
-   const chosen=data.chapter.data?.length?data.chapter.data:data.chapter.dataSaver||[]
-   setPages(chosen.map((name:string)=>({url:'/api/mangadex-image?url='+encodeURIComponent(base+'/data/'+hash+'/'+name)})))
-   if(!chosen.length)throw new Error('هذا الفصل لا يحتوي على صفحات متاحة.')
+   const data=await r.json()
+   const base=String(data.baseUrl||'').replace(/\\/$/,'')
+   const chapterData=data.chapter||{}
+   const hash=chapterData.hash
+   const fullPages=Array.isArray(chapterData.data)?chapterData.data:[]
+   const saverPages=Array.isArray(chapterData.dataSaver)?chapterData.dataSaver:[]
+   const useSaver=fullPages.length===0&&saverPages.length>0
+   const chosen=fullPages.length?fullPages:saverPages
+   if(!base||!hash||!chosen.length)throw new Error('لم يُرجع MangaDex صوراً صالحة لهذا الفصل. جرّب تحديث الصفحة أو فصلاً آخر.')
+   const folder=useSaver?'data-saver':'data'
+   setPages(chosen.map((name:string)=>({url:'/api/mangadex-image?url='+encodeURIComponent(base+'/'+folder+'/'+hash+'/'+name)})))
   }catch(e){setError(e instanceof Error?e.message:'تعذر تحميل صفحات الفصل.')}finally{setPagesLoading(false)}
  }
  const translatePage=async(index:number)=>{
