@@ -35,3 +35,12 @@
 .level-coming{display:flex;gap:12px;align-items:flex-start;padding:18px;border:1px dashed #41617d;border-radius:13px;background:#0b213b;color:#9bcce5}
 .level-coming>svg{flex-shrink:0}.level-coming b{font-size:11px;color:#e2f4ff}.level-coming p{font-size:9px;line-height:1.9;color:#8ca8c4;margin:7px 0 0}
 @media(max-width:600px){.level-selector{grid-template-columns:repeat(3,minmax(0,1fr))}.skill-track-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.curriculum-unit{gap:8px;padding:10px}.curriculum-unit .module-copy p{display:none}.planned-label{font-size:7px}}
+
+
+/* Real A1 lesson content */
+.grammar-mini,.culture-mini{margin-top:13px;padding:15px 17px;border:1px solid #315879;border-radius:13px;background:linear-gradient(135deg,#102d4b,#0c213a);display:grid;gap:7px}
+.grammar-mini b,.culture-mini b{font-size:12px;color:#e5f5ff}.grammar-mini p,.culture-mini span{font-size:10px;line-height:2;color:#9ebbd5;margin:0}
+.culture-mini{background:#172b3e;border-color:#526078}
+.pronunciation{font-size:9px;color:#80b5d5;direction:rtl}
+.vocab-card{position:relative}.vocab-card .pronunciation{display:block;margin-top:5px}
+@media(max-width:600px){.grammar-mini,.culture-mini{padding:12px}.grammar-mini p,.culture-mini span{font-size:9px}}
