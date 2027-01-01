@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Search, BookOpen, Languages, ExternalLink, LoaderCircle, ChevronLeft, RefreshCw, ScanText, Eye, EyeOff } from 'lucide-react'
 
 type Manga = { id:string; attributes:{ title:Record<string,string>; description?:Record<string,string>; originalLanguage:string; status:string; year?:number }; relationships?:Array<{type:string; attributes?:{fileName?:string}}> }
-type Chapter = { id:string; attributes:{ chapter?:string|null; title?:string|null; translatedLanguage:string; pages:number; publishAt:string }; relationships?:Array<{type:string; attributes?:{name?:string}}> }
+type Chapter = { id:string; source?:'mangadex'|'comick'; sourceName?:string; attributes:{ chapter?:string|null; title?:string|null; translatedLanguage:string; pages:number; publishAt:string }; relationships?:Array<{type:string; attributes?:{name?:string}}> }
 type Overlay = { text:string; left:number; top:number; width:number; height:number }
 type Page = { url:string; overlays?:Overlay[]; busy?:boolean; error?:string }
 const languages:Record<string,{name:string;code:string;ocr:string}> = {
@@ -60,52 +60,107 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
  const openManga=async(m:Manga)=>{
   setSelected(m);setChapterLoading(true);setChapters([]);setError('')
   try{
-   const all:Chapter[]=[];const seen=new Set<string>();let offset=0;let total=Infinity
-   // MangaDex rarely hosts raw Korean/Chinese chapters; request every language supported by the reader, then OCR from each chapter's actual language.
    const originalLanguage=m.attributes.originalLanguage
    if(!['ko','zh'].includes(originalLanguage))throw new Error('هذا القسم مخصص حالياً للمانهوا الكورية والصينية.')
-   const chapterLanguages=['ko','zh','ja','en','fr','es','it','ru']
+   const all:Chapter[]=[];const seen=new Set<string>();let offset=0;let total=Infinity
+   // MangaDex is queried for English chapters only; Comick is then merged as the additional English community source.
    while(offset<total){
     const p=new URLSearchParams({limit:'100',offset:String(offset),'order[chapter]':'asc','contentRating[]':'safe','includes[]':'scanlation_group'})
-    chapterLanguages.forEach(language=>p.append('translatedLanguage[]',language))
+    p.append('translatedLanguage[]','en')
     const r=await fetch('/api/mangadex/manga/'+m.id+'/feed?'+p.toString())
     if(r.status===429){await wait(1200);continue}
-    if(!r.ok)throw new Error('تعذر تحميل قائمة الفصول (HTTP '+r.status+').')
-    const data=await r.json();const batch:Chapter[]=Array.isArray(data.data)?data.data:[]
+    if(!r.ok)throw new Error('تعذر تحميل قائمة فصول MangaDex (HTTP '+r.status+').')
+    const data=await r.json();const batch:Chapter[]=Array.isArray(data.data)?data.data.map((c:Chapter)=>({...c,source:'mangadex',sourceName:'MangaDex'})):[]
     total=Number(data.total)||0
     for(const chapter of batch){if(chapter?.id&&!seen.has(chapter.id)){seen.add(chapter.id);all.push(chapter)}}
     if(!batch.length||batch.length<100)break
     offset+=batch.length
     await wait(250)
    }
-   all.sort((a,b)=>{
+   let comickCount=0
+   try{
+    const title=m.attributes.title.en||m.attributes.title['ja-ro']||Object.values(m.attributes.title)[0]||''
+    if(title.trim()){
+     const searchUrl=new URL('/api/comick/v1.0/search/',location.origin)
+     searchUrl.searchParams.set('q',title.trim().slice(0,100));searchUrl.searchParams.set('type','comic');searchUrl.searchParams.set('limit','20');searchUrl.searchParams.set('page','1');searchUrl.searchParams.set('tachiyomi','true');searchUrl.searchParams.set('showall','true')
+     const searchResponse=await fetch(searchUrl.toString())
+     if(searchResponse.ok){
+      const searchData=await searchResponse.json();const results=Array.isArray(searchData.data)?searchData.data:[]
+      const normalize=(value:string)=>value.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu,' ').trim()
+      const wanted=normalize(title)
+      const match=results.find((x:any)=>normalize(String(x.title||''))===wanted)||results.find((x:any)=>{const found=normalize(String(x.title||''));return found&&wanted&&(found.includes(wanted)||wanted.includes(found))})||results[0]
+      const hid=String(match?.hid||'').trim()
+      if(hid&&/^[A-Za-z0-9_-]+$/.test(hid)){
+       let page=1,totalChapters=Infinity
+       while(page<=Math.ceil(totalChapters/300)&&page<=30){
+        const chapterUrl=new URL('/api/comick/comic/'+encodeURIComponent(hid)+'/chapters',location.origin)
+        chapterUrl.searchParams.set('lang','en');chapterUrl.searchParams.set('chap-order','1');chapterUrl.searchParams.set('limit','300');chapterUrl.searchParams.set('page',String(page));chapterUrl.searchParams.set('tachiyomi','true')
+        const chapterResponse=await fetch(chapterUrl.toString())
+        if(!chapterResponse.ok)break
+        const payload=await chapterResponse.json();const rows=Array.isArray(payload.chapters)?payload.chapters:[]
+        totalChapters=Number(payload.total)||rows.length
+        for(const item of rows){
+         const id=String(item.hid||'').trim()
+         if(!id||!/^([A-Za-z0-9_-]+)$/.test(id))continue
+         all.push({id,source:'comick',sourceName:'Comick',attributes:{chapter:item.chap==null?'':String(item.chap),title:item.title||null,translatedLanguage:'en',pages:0,publishAt:item.publish_at||item.created_at||''}})
+         comickCount++
+        }
+        if(!rows.length||rows.length<300)break
+        page++
+        await wait(180)
+       }
+      }
+     }
+    }
+   }catch(sourceError){console.warn('Comick English chapter source:',sourceError)}
+   // Merge by chapter number. Prefer Comick's English entry where both catalogs list the same number.
+   const byNumber=new Map<string,Chapter>()
+   for(const chapter of all){
+    const number=String(chapter.attributes.chapter||'').trim()
+    const key=number?number.toLocaleLowerCase()+'|'+String(chapter.attributes.title||'').trim().toLocaleLowerCase():'id:'+chapter.id
+    const existing=byNumber.get(key)
+    if(!existing||(chapter.source==='comick'&&existing.source!=='comick'))byNumber.set(key,chapter)
+   }
+   const merged=[...byNumber.values()]
+   merged.sort((a,b)=>{
     const an=Number(a.attributes.chapter),bn=Number(b.attributes.chapter)
     if(Number.isFinite(an)&&Number.isFinite(bn)&&an!==bn)return an-bn
     return (a.attributes.chapter||'').localeCompare(b.attributes.chapter||'',undefined,{numeric:true})
    })
-   setChapters(all);if(!all.length)setError('لم يعثر MangaDex على فصول منشورة بأي من اللغات الثماني المدعومة لهذا العمل. قد لا تكون له فصول على المصدر.')
+   setChapters(merged)
+   if(!merged.length)setError('لم نعثر على فصول إنجليزية لهذا العمل في MangaDex أو Comick. قد لا تكون الفصول متاحة في هذين المصدرين.')
   }catch(e){setError(e instanceof Error?e.message:'تعذر تحميل الفصول.')}finally{setChapterLoading(false)}
  }
  const openChapter=async(c:Chapter)=>{
   setReading(c);setPages([]);setPagesLoading(true);setTranslationActive(false);setReaderError('')
   try{
-   const r=await fetch('/api/mangadex/at-home/server/'+c.id);if(!r.ok)throw new Error('تعذر جلب صفحات الفصل (HTTP '+r.status+').')
-   const data=await r.json()
-   const base=String(data.baseUrl||'').replace(/\/$/,'')
-   const chapterData=data.chapter||{}
-   const hash=chapterData.hash
-   const fullPages=Array.isArray(chapterData.data)?chapterData.data:[]
-   const saverPages=Array.isArray(chapterData.dataSaver)?chapterData.dataSaver:[]
-   const useSaver=fullPages.length===0&&saverPages.length>0
-   const chosen=fullPages.length?fullPages:saverPages
-   if(!base||!hash||!chosen.length)throw new Error('لم يُرجع المصدر صوراً صالحة لهذا الفصل.')
-   const folder=useSaver?'data-saver':'data'
-   setPages(chosen.map((name:string)=>({url:'/api/mangadex-image?url='+encodeURIComponent(base+'/'+folder+'/'+hash+'/'+name)})))
+   if(c.source==='comick'){
+    const r=await fetch('/api/comick/chapter/'+encodeURIComponent(c.id)+'?tachiyomi=true')
+    if(!r.ok)throw new Error('تعذر جلب صفحات الفصل من Comick (HTTP '+r.status+').')
+    const data=await r.json();const chapter=data.chapter||data.data?.chapter||{}
+    const images=Array.isArray(chapter.md_images)?chapter.md_images:[]
+    const urls=images.map((image:any)=>String(image?.b2key||'')).filter(Boolean)
+    if(!urls.length)throw new Error('لم يُرجع Comick صور صفحات لهذا الفصل.')
+    setPages(urls.map((key:string)=>({url:'/api/mangadex-image?url='+encodeURIComponent('https://meo.comick.pictures/'+key)})))
+   }else{
+    const r=await fetch('/api/mangadex/at-home/server/'+c.id);if(!r.ok)throw new Error('تعذر جلب صفحات الفصل (HTTP '+r.status+').')
+    const data=await r.json()
+    const base=String(data.baseUrl||'').replace(/\\/$/,'')
+    const chapterData=data.chapter||{}
+    const hash=chapterData.hash
+    const fullPages=Array.isArray(chapterData.data)?chapterData.data:[]
+    const saverPages=Array.isArray(chapterData.dataSaver)?chapterData.dataSaver:[]
+    const useSaver=fullPages.length===0&&saverPages.length>0
+    const chosen=fullPages.length?fullPages:saverPages
+    if(!base||!hash||!chosen.length)throw new Error('لم يُرجع المصدر صوراً صالحة لهذا الفصل.')
+    const folder=useSaver?'data-saver':'data'
+    setPages(chosen.map((name:string)=>({url:'/api/mangadex-image?url='+encodeURIComponent(base+'/'+folder+'/'+hash+'/'+name)})))
+   }
   }catch(e){setReaderError(e instanceof Error?e.message:'تعذر تحميل صفحات الفصل.')}finally{setPagesLoading(false)}
  }
  const translateChapter=async()=>{
   if(!reading||!selected||translationBusy)return
-  const source=sourceLanguages[selected.attributes.originalLanguage]
+  const source=sourceLanguages[reading.attributes.translatedLanguage]||sourceLanguages[selected.attributes.originalLanguage]
   if(!source){setReaderError('لغة الأصل غير مدعومة حالياً.');return}
   if(source.code===lang.code){setReaderError('الفصل منشور باللغة المختارة بالفعل.');setTranslationActive(false);return}
   setTranslationBusy(true);setReaderError('')
@@ -164,11 +219,11 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
   {selected&&<div className="manhwa-detail"><button className="back-link" onClick={()=>{setSelected(null);setError('')}}><ChevronLeft size={17}/> العودة إلى المكتبة</button>
    <div className="manhwa-detail-head">{coverOf(selected)&&<img src={coverOf(selected)} alt=""/>}<div><span className="section-kicker">{selected.attributes.originalLanguage==='ko'?'أصل كوري':'أصل صيني'} · {selected.attributes.status==='completed'?'مكتملة':'مستمرة'}</span><h2>{titleOf(selected)}</h2><p>{selected.attributes.description?.ar||selected.attributes.description?.en||'لا يتوفر وصف مترجم لهذا العمل.'}</p></div></div>
    <h3 className="manhwa-chapter-title"><Languages size={18}/> الفصول المتاحة للترجمة ({chapters.length})</h3>
-   {chapterLoading?<div className="manhwa-loading"><LoaderCircle className="spin"/> جارٍ تحميل جميع الفصول...</div>:<div className="manhwa-chapters">{chapters.map(c=><button key={c.id} onClick={()=>openChapter(c)}><span><b>الفصل {c.attributes.chapter||'—'}</b><small>{c.attributes.title||'بدون عنوان'} · {c.attributes.pages} صفحة · {sourceLanguages[c.attributes.translatedLanguage]?.name||c.attributes.translatedLanguage.toUpperCase()}</small></span><BookOpen size={16}/></button>)}</div>}
-   <p className="manhwa-credit">قد تكون الفصول المتاحة بلغة مترجمة مثل الإنجليزية؛ نقرأ نص لغة الفصل الفعلية ثم نترجمه إلى اللغة التي تختارها.</p>
+   {chapterLoading?<div className="manhwa-loading"><LoaderCircle className="spin"/> جارٍ تحميل جميع الفصول...</div>:<div className="manhwa-chapters">{chapters.map(c=><button key={c.id} onClick={()=>openChapter(c)}><span><b>الفصل {c.attributes.chapter||'—'}</b><small>{c.attributes.title||'بدون عنوان'} · {c.attributes.pages} صفحة · {sourceLanguages[c.attributes.translatedLanguage]?.name||c.attributes.translatedLanguage.toUpperCase()} · {c.sourceName||'MangaDex'}</small></span><BookOpen size={16}/></button>)}</div>}
+   <p className="manhwa-credit">نجمع الفصول الإنجليزية من MangaDex وComick، ونستخدم لغة كل فصل الفعلية عند قراءة النص وترجمته.</p>
   </div>}
   {!selected&&<>{loading?<div className="manhwa-loading"><LoaderCircle className="spin"/> جارٍ استكشاف المكتبة...</div>:<div className="manhwa-grid">{items.map(m=><button className="manhwa-card" key={m.id} onClick={()=>openManga(m)}>{coverOf(m)?<img src={coverOf(m)} alt="" loading="lazy"/>:<div className="manhwa-cover-placeholder"><BookOpen/></div>}<span className="manhwa-card-copy"><b>{titleOf(m)}</b><small>{m.attributes.originalLanguage==='ko'?'كورية':'صينية'} · {m.attributes.year||'—'}</small></span></button>)}</div>}
-  <div className="manhwa-footer"><span>المصدر: MangaDex API</span><a href="https://mangadex.org" target="_blank" rel="noreferrer">زيارة MangaDex <ExternalLink size={14}/></a><button onClick={search}><RefreshCw size={14}/> تحديث المكتبة</button></div></>}
+  <div className="manhwa-footer"><span>المصادر: MangaDex + Comick</span><a href="https://mangadex.org" target="_blank" rel="noreferrer">زيارة MangaDex <ExternalLink size={14}/></a><button onClick={search}><RefreshCw size={14}/> تحديث المكتبة</button></div></>}
   </>}
  </section>
 }
