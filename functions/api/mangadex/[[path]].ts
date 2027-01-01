@@ -1,6 +1,7 @@
-export async function onRequest(context: { request: Request; params: { path?: string[] } }) {
+export async function onRequest(context: { request: Request; params: { path?: string | string[] } }) {
   const incoming = new URL(context.request.url)
-  const path = (context.params.path || []).join('/')
+  const route = context.params.path || ''
+  const path = Array.isArray(route) ? route.join('/') : route
   if (!path || path.split('/').some(part => part === '..')) {
     return new Response('Not found', { status: 404 })
   }
