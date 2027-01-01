@@ -64,20 +64,21 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
    if(!['ko','zh'].includes(originalLanguage))throw new Error('هذا القسم مخصص حالياً للمانهوا الكورية والصينية.')
    const all:Chapter[]=[];const seen=new Set<string>();let offset=0;let total=Infinity
    // MangaDex is queried for English chapters only; Comick is then merged as the additional English community source.
-   while(offset<total){
-    const p=new URLSearchParams({limit:'100',offset:String(offset),'order[chapter]':'asc','contentRating[]':'safe','includes[]':'scanlation_group'})
-    p.append('translatedLanguage[]','en')
-    const r=await fetch('/api/mangadex/manga/'+m.id+'/feed?'+p.toString())
-    if(r.status===429){await wait(1200);continue}
-    if(!r.ok)throw new Error('تعذر تحميل قائمة فصول MangaDex (HTTP '+r.status+').')
-    const data=await r.json();const batch:Chapter[]=Array.isArray(data.data)?data.data.map((c:Chapter)=>({...c,source:'mangadex',sourceName:'MangaDex'})):[]
-    total=Number(data.total)||0
-    for(const chapter of batch){if(chapter?.id&&!seen.has(chapter.id)){seen.add(chapter.id);all.push(chapter)}}
-    if(!batch.length||batch.length<100)break
-    offset+=batch.length
-    await wait(250)
-   }
-   let comickCount=0
+   try{
+    while(offset<total){
+     const p=new URLSearchParams({limit:'100',offset:String(offset),'order[chapter]':'asc','contentRating[]':'safe','includes[]':'scanlation_group'})
+     p.append('translatedLanguage[]','en')
+     const r=await fetch('/api/mangadex/manga/'+m.id+'/feed?'+p.toString())
+     if(r.status===429){await wait(1200);continue}
+     if(!r.ok)throw new Error('MangaDex HTTP '+r.status)
+     const data=await r.json();const batch:Chapter[]=Array.isArray(data.data)?data.data.map((c:Chapter)=>({...c,source:'mangadex',sourceName:'MangaDex'})):[]
+     total=Number(data.total)||0
+     for(const chapter of batch){if(chapter?.id&&!seen.has(chapter.id)){seen.add(chapter.id);all.push(chapter)}}
+     if(!batch.length||batch.length<100)break
+     offset+=batch.length
+     await wait(250)
+    }
+   }catch(sourceError){console.warn('MangaDex English chapters:',sourceError)}
    try{
     const title=m.attributes.title.en||m.attributes.title['ja-ro']||Object.values(m.attributes.title)[0]||''
     if(title.trim()){
@@ -86,9 +87,9 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
      const searchResponse=await fetch(searchUrl.toString())
      if(searchResponse.ok){
       const searchData=await searchResponse.json();const results=Array.isArray(searchData.data)?searchData.data:[]
-      const normalize=(value:string)=>value.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu,' ').trim()
+      const normalize=(value:string)=>value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
       const wanted=normalize(title)
-      const match=results.find((x:any)=>normalize(String(x.title||''))===wanted)||results.find((x:any)=>{const found=normalize(String(x.title||''));return found&&wanted&&(found.includes(wanted)||wanted.includes(found))})||results[0]
+      const match=results.find((x:any)=>normalize(String(x.title||''))===wanted)||results.find((x:any)=>{const found=normalize(String(x.title||''));return found&&wanted&&(found.includes(wanted)||wanted.includes(found))})
       const hid=String(match?.hid||'').trim()
       if(hid&&/^[A-Za-z0-9_-]+$/.test(hid)){
        let page=1,totalChapters=Infinity
@@ -103,7 +104,6 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
          const id=String(item.hid||'').trim()
          if(!id||!/^([A-Za-z0-9_-]+)$/.test(id))continue
          all.push({id,source:'comick',sourceName:'Comick',attributes:{chapter:item.chap==null?'':String(item.chap),title:item.title||null,translatedLanguage:'en',pages:0,publishAt:item.publish_at||item.created_at||''}})
-         comickCount++
         }
         if(!rows.length||rows.length<300)break
         page++
@@ -117,7 +117,7 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
    const byNumber=new Map<string,Chapter>()
    for(const chapter of all){
     const number=String(chapter.attributes.chapter||'').trim()
-    const key=number?number.toLocaleLowerCase()+'|'+String(chapter.attributes.title||'').trim().toLocaleLowerCase():'id:'+chapter.id
+    const key=number?number.toLocaleLowerCase():'id:'+chapter.id
     const existing=byNumber.get(key)
     if(!existing||(chapter.source==='comick'&&existing.source!=='comick'))byNumber.set(key,chapter)
    }
@@ -145,7 +145,7 @@ export default function ManhwaLibrary({targetLanguage}:{targetLanguage:string}){
    }else{
     const r=await fetch('/api/mangadex/at-home/server/'+c.id);if(!r.ok)throw new Error('تعذر جلب صفحات الفصل (HTTP '+r.status+').')
     const data=await r.json()
-    const base=String(data.baseUrl||'').replace(/\\/$/,'')
+    const base=String(data.baseUrl||'').replace(/\/$/,'')
     const chapterData=data.chapter||{}
     const hash=chapterData.hash
     const fullPages=Array.isArray(chapterData.data)?chapterData.data:[]
