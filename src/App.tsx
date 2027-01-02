@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import { getA1Lesson, a1UnitTitles } from './curriculum/a1'
+import { getSpeakingPractice, speakingLocales } from './curriculum/speaking'
 import { BookOpen, GraduationCap, House, ClipboardCheck, Trophy, Search, ChevronLeft, ChevronDown, Play, Sparkles, Flame, Clock3, Target, MessageCircle, X, ArrowUpLeft, Globe2, Star, Menu, CheckCircle2, RotateCcw, Volume2, Languages, BookMarked, BarChart3, LockKeyhole, ArrowRight, Check, CircleHelp } from 'lucide-react'
 
 type Language = { name:string; native:string; flag:string; code:string; tone:string; greeting:string; hello:string; thanks:string; goodbye:string; welcome:string; alphabet:string; note:string }
@@ -99,6 +100,14 @@ function App(){
  const [practiceOptions,setPracticeOptions]=useState<string[]>([])
  const [practiceAnswer,setPracticeAnswer]=useState('')
  const [practiceFeedback,setPracticeFeedback]=useState<'correct'|'wrong'|null>(null)
+ const [speakingScenario,setSpeakingScenario]=useState(0)
+ const [speakingTurn,setSpeakingTurn]=useState(0)
+ const [speakingAnswer,setSpeakingAnswer]=useState('')
+ const [speakingFeedback,setSpeakingFeedback]=useState<'correct'|'wrong'|null>(null)
+ const [speakingScore,setSpeakingScore]=useState(0)
+ const [speakingFinished,setSpeakingFinished]=useState(false)
+ const [voiceStatus,setVoiceStatus]=useState('')
+ const [voiceHeard,setVoiceHeard]=useState('')
  useEffect(()=>{try{const saved=localStorage.getItem(storageKey);if(saved){const p=JSON.parse(saved) as Progress;setProgress(p);setSelected(p.selected||'اليابانية')}}catch{}},[])
  useEffect(()=>{if(!supabase)return;let alive=true;supabase.auth.getSession().then(({data})=>{if(alive)setUser(data.session?.user??null)});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{setUser(session?.user??null)});return()=>{alive=false;subscription.unsubscribe()}},[])
  useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify({...progress,selected}))}catch{}},[progress,selected])
@@ -132,6 +141,14 @@ function App(){
  const speakReviewWord=(word:string)=>{const u=new SpeechSynthesisUtterance(word);u.lang=({JP:'ja-JP',KR:'ko-KR',CN:'zh-CN',FR:'fr-FR',ES:'es-ES',EN:'en-US',IT:'it-IT',RU:'ru-RU'} as Record<string,string>)[current.code];window.speechSynthesis.speak(u)};
 
  const restart=()=>{setLessonStep(0);setAnswer('');setFeedback(null)}
+ const speakingScenarios=getSpeakingPractice(current.code)
+ const activeScenario=speakingScenarios[speakingScenario]||speakingScenarios[0]
+ const activeTurn=activeScenario.turns[speakingTurn]||activeScenario.turns[0]
+ const startSpeaking=(index:number)=>{setSpeakingScenario(index);setSpeakingTurn(0);setSpeakingAnswer('');setSpeakingFeedback(null);setSpeakingScore(0);setSpeakingFinished(false);setVoiceStatus('');setVoiceHeard('')}
+ const submitSpeakingAnswer=()=>{if(!speakingAnswer)return;const ok=speakingAnswer===activeTurn.answer;setSpeakingFeedback(ok?'correct':'wrong');if(ok)setSpeakingScore(v=>v+1);recordWordReview({word:activeTurn.answer,meaning:activeTurn.meaning,pronunciation:activeTurn.answer},ok)}
+ const nextSpeakingTurn=()=>{if(speakingTurn<activeScenario.turns.length-1){setSpeakingTurn(v=>v+1);setSpeakingAnswer('');setSpeakingFeedback(null)}else setSpeakingFinished(true)}
+ const speakPhrase=(phrase:string)=>{if(!('speechSynthesis' in window)){setVoiceStatus('ميزة تشغيل الصوت غير مدعومة في هذا المتصفح.');return}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(phrase);u.lang=speakingLocales[current.code]||'en-US';window.speechSynthesis.speak(u)}
+ const recordPronunciation=()=>{type RecognitionResult={transcript:string};type RecognitionEvent={results:ArrayLike<ArrayLike<RecognitionResult>>};type Recognition={lang:string;continuous:boolean;interimResults:boolean;onresult:((event:RecognitionEvent)=>void)|null;onerror:(()=>void)|null;onend:(()=>void)|null;start:()=>void;stop:()=>void};type RecognitionConstructor=new()=>Recognition;const api=window as unknown as {SpeechRecognition?:RecognitionConstructor;webkitSpeechRecognition?:RecognitionConstructor};const Ctor=api.SpeechRecognition||api.webkitSpeechRecognition;if(!Ctor){setVoiceStatus('التعرّف على النطق غير متاح في هذا المتصفح. تحقق من دعم المتصفح أو استخدم التدريب الذاتي.');return}const recognition=new Ctor();recognition.lang=speakingLocales[current.code]||'en-US';recognition.continuous=false;recognition.interimResults=false;recognition.onresult=(event)=>{const heard=event.results[0]?.[0]?.transcript||'';setVoiceHeard(heard);const normalize=(value:string)=>value.toLocaleLowerCase().replace(/[、。！？!?.,'’]/g,'').replace(/\s+/g,'').trim();const ok=normalize(heard)===normalize(activeTurn.pronunciation);setVoiceStatus(ok?'رائع! التعرّف الصوتي التقط العبارة بشكل مطابق.':'تم تسجيل صوتك. أعد المحاولة ببطء وقارن التسجيل بالنطق النموذجي.');recordWordReview({word:activeTurn.pronunciation,meaning:activeTurn.meaning,pronunciation:activeTurn.pronunciation},ok)};recognition.onerror=()=>setVoiceStatus('تعذّر الوصول إلى الميكروفون أو التعرّف على الصوت. تحقق من إذن الميكروفون.');setVoiceStatus('استمع الآن... تحدث بوضوح.');setVoiceHeard('');recognition.start()}
  return <div className="app-shell" dir="rtl">
   <aside className={'sidebar '+(menuOpen?'open':'')}>
    <div className="brand"><div className="brand-mark"><BookOpen size={23}/><Sparkles size={12}/></div><div><b>For My Wife</b><small>LEARN • GROW • EXPLORE</small></div></div>
